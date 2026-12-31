@@ -1,19 +1,36 @@
 {
   "name": "quickrekon-desktop",
   "productName": "QuickRekon",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "QuickRekon for Windows",
   "author": "QuickRekon",
   "main": "main.js",
   "private": true,
-  "scripts": { "start": "electron .", "dist": "electron-builder --win --publish never", "release": "electron-builder --win --publish always" },
-  "dependencies": { "electron-updater": "6.3.9" },
-  "devDependencies": { "electron": "33.2.1", "electron-builder": "25.1.8" },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never",
+    "release": "electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
   "build": {
     "appId": "com.quickrekon.desktop",
     "productName": "QuickRekon",
-    "files": ["main.js", "preload.js", "offline.html", "icon.png"],
-    "win": { "target": "nsis", "icon": "icon.png" },
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "icon.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
@@ -21,6 +38,11 @@
       "runAfterFinish": true,
       "artifactName": "QuickRekon-Setup.${ext}"
     },
-    "publish": { "provider": "github", "owner": "karanveercheema", "repo": "quickrekon-desktop", "releaseType": "release" }
+    "publish": {
+      "provider": "github",
+      "owner": "karanveercheema",
+      "repo": "quickrekon-desktop",
+      "releaseType": "release"
+    }
   }
 }

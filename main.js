@@ -29,6 +29,7 @@ function create(hidden) {
   win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => { if (isMain && code !== -3) win.loadFile(path.join(__dirname, 'offline.html'), { query: { to: APP_URL } }); });
   win.webContents.on('render-process-gone', () => win.loadURL(APP_URL));
   win.webContents.on('will-navigate', (e, url) => { if (!ours(url)) { e.preventDefault(); if (/^https:/.test(url)) shell.openExternal(url); } });
+  win.webContents.on('will-redirect', (e, url, inPlace, isMain) => { if (isMain && !ours(url)) e.preventDefault(); });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (ours(url) || url.startsWith('blob:')) return { action: 'allow' };
     if (/^(https|mailto):/.test(url)) shell.openExternal(url);
