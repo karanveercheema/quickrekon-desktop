@@ -1,6 +1,7 @@
 // QuickRekon for Windows: the live site in its own window. It keeps running by the clock so alerts arrive.
-const { app, BrowserWindow, Tray, Menu, shell, ipcMain, session, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, shell, ipcMain, session, nativeImage, screen } = require('electron');
 const path = require('path');
+const fs = require('fs');
 
 const APP_URL = process.env.QUICKREKON_URL || 'https://www.quickrekon.com/';
 const ORIGIN = new URL(APP_URL).origin;
@@ -15,6 +16,56 @@ function show() {
   win.show();
   win.focus();
 }
+
+// Our own alert box by the clock. Windows' pop-ups are silenced by Do Not Disturb; this one is not.
+// Each person can switch that off from the icon by the clock, which goes back to Windows pop-ups.
+const toasts = [];
+const W = 380, H = 112, GAP = 10, STAY = 20000;
+const offFlag = () => path.join(app.getPath('userData'), 'use-windows-popups');
+const ownBox = () => !fs.existsSync(offFlag());
+
+function place() {
+  const a = screen.getPrimaryDisplay().workArea;
+  toasts.forEach((t, i) => t.setPosition(a.x + a.width - W - 12, a.y + a.height - (i + 1) * (H + GAP)));
+}
+
+function toast(n) {
+  if (toasts.length >= 4) toasts[0].destroy();
+  const t = new BrowserWindow({
+    width: W, height: H, show: false, frame: false, resizable: false, movable: false, minimizable: false,
+    maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false,
+    backgroundColor: '#16202b', title: 'QuickRekon alert',
+    webPreferences: { preload: path.join(__dirname, 'toast-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  t.setAlwaysOnTop(true, 'screen-saver');
+  t.alert = n;
+  toasts.push(t);
+  const timer = setTimeout(() => { if (!t.isDestroyed()) t.destroy(); }, STAY);
+  t.on('closed', () => { clearTimeout(timer); toasts.splice(toasts.indexOf(t), 1); place(); });
+  t.loadFile(path.join(__dirname, 'toast.html'), { query: { title: n.title, body: n.body } });
+  t.once('ready-to-show', () => { place(); t.showInactive(); shell.beep(); });
+}
+
+const text = (v, max) => String(v ?? '').slice(0, max);
+ipcMain.on('alert', (e, n) => {
+  if (!ours(e.senderFrame?.url) || !n) return;
+  const a = { id: text(n.id, 64), title: text(n.title, 120), body: text(n.body, 240), vehicle: text(n.vehicle_id, 80) };
+  if (ownBox()) return toast(a);
+  const { Notification } = require('electron');
+  const x = new Notification({ title: a.title, body: a.body, icon });
+  x.on('click', () => open(a));
+  x.show();
+});
+function open(a) {
+  show();
+  if (a.vehicle) win.webContents.send('open-unit', a.vehicle);
+}
+ipcMain.on('toast-click', (e, how) => {
+  const t = BrowserWindow.fromWebContents(e.sender);
+  if (!toasts.includes(t)) return;
+  if (how === 'open') open(t.alert);
+  t.destroy();
+});
 
 function create(hidden) {
   win = new BrowserWindow({
@@ -63,7 +114,7 @@ else {
     session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => ours(origin) && allowed.includes(perm));
 
     // start with Windows (hidden); set once so a person can turn it off and it stays off
-    const fs = require('fs'), flag = path.join(app.getPath('userData'), 'autostart-set');
+    const flag = path.join(app.getPath('userData'), 'autostart-set');
     if (app.isPackaged && !fs.existsSync(flag)) { app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] }); fs.writeFileSync(flag, '1'); }
 
     create(process.argv.includes('--hidden'));
@@ -76,6 +127,8 @@ else {
       { label: 'Reload', click: () => win.loadURL(APP_URL) },
       { label: 'Start with Windows', type: 'checkbox', checked: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin,
         click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--hidden'] }) },
+      { label: 'Show alerts during Do Not Disturb', type: 'checkbox', checked: ownBox(),
+        click: (i) => { if (i.checked) fs.rmSync(offFlag(), { force: true }); else fs.writeFileSync(offFlag(), '1'); } },
       { type: 'separator' },
       { label: 'Quit (stops pop-ups)', click: () => app.quit() },
     ]);

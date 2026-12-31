@@ -1,7 +1,7 @@
 {
   "name": "quickrekon-desktop",
   "productName": "QuickRekon",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "QuickRekon for Windows",
   "author": "QuickRekon",
   "main": "main.js",
@@ -23,6 +23,9 @@
     "files": [
       "main.js",
       "preload.js",
+      "toast.html",
+      "toast.js",
+      "toast-preload.js",
       "offline.html",
       "icon.png"
     ],
