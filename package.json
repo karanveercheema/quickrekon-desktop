@@ -1,15 +1,14 @@
 {
   "name": "quickrekon-desktop",
   "productName": "QuickRekon",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "QuickRekon for Windows",
   "author": "QuickRekon",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win --publish never",
-    "release": "electron-builder --win --publish always"
+    "dist": "electron-builder --win --publish never"
   },
   "dependencies": {
     "electron-updater": "6.8.11"

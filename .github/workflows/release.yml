@@ -14,6 +14,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install
-      - run: npm run release
+      - run: npm run dist
+      # one upload step for all three files, so a release is never left half published
+      - shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          gh release create "v$v" dist/QuickRekon-Setup.exe dist/QuickRekon-Setup.exe.blockmap dist/latest.yml --title "$v" --notes "QuickRekon for Windows $v" --latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
