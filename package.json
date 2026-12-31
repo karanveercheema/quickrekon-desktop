@@ -1,7 +1,7 @@
 {
   "name": "quickrekon-desktop",
   "productName": "QuickRekon",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "QuickRekon for Windows",
   "author": "QuickRekon",
   "main": "main.js",

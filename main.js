@@ -1,5 +1,5 @@
 // QuickRekon for Windows: the live site in its own window. It keeps running by the clock so alerts arrive.
-const { app, BrowserWindow, Tray, Menu, shell, ipcMain, session, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, Tray, Menu, shell, ipcMain, session, nativeImage, screen, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -88,18 +88,30 @@ function create(hidden) {
   });
 }
 
+// Updates install themselves: right away if the window is closed, otherwise once nobody has touched
+// the computer for a few minutes. The app then reopens the way it was.
+const IDLE_SECONDS = 5 * 60;
+const hiddenFlag = () => path.join(app.getPath('userData'), 'restart-hidden');
+
 function startUpdates() {
   if (!app.isPackaged) return;
   const { autoUpdater } = require('electron-updater');
-  autoUpdater.on('update-downloaded', () => {
-    updateReady = true;
-    // install now if nobody is looking, otherwise next time the app closes
-    if (!win.isVisible()) { quitting = true; autoUpdater.quitAndInstall(true, true); }
-  });
+  let installing = false;
+  const install = () => {
+    if (!updateReady || installing) return;
+    const open = win.isVisible();
+    if (open && powerMonitor.getSystemIdleTime() < IDLE_SECONDS) return;
+    installing = true;
+    if (!open || win.isMinimized()) fs.writeFileSync(hiddenFlag(), '1');
+    quitting = true;
+    autoUpdater.quitAndInstall(true, true);
+  };
+  autoUpdater.on('update-downloaded', () => { updateReady = true; install(); });
   autoUpdater.on('error', () => {});
   const check = () => { if (!updateReady) autoUpdater.checkForUpdates().catch(() => {}); };
   check();
-  setInterval(check, 4 * 3600e3);
+  setInterval(check, 15 * 60e3);
+  setInterval(install, 60e3);
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -117,7 +129,9 @@ else {
     const flag = path.join(app.getPath('userData'), 'autostart-set');
     if (app.isPackaged && !fs.existsSync(flag)) { app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] }); fs.writeFileSync(flag, '1'); }
 
-    create(process.argv.includes('--hidden'));
+    const restartHidden = fs.existsSync(hiddenFlag());
+    if (restartHidden) fs.rmSync(hiddenFlag(), { force: true });
+    create(restartHidden || process.argv.includes('--hidden'));
     ipcMain.on('show', show);
 
     tray = new Tray(nativeImage.createFromPath(icon).resize({ width: 16, height: 16 }));
